@@ -1,7 +1,7 @@
 """The request pipeline: classify, approve, rate limit, forward, audit."""
 
 import time
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 import mcp.types as mt
@@ -31,6 +31,8 @@ class CurbMiddleware(Middleware):
         approver: Approver,
         audit: AuditLog,
         health: BackendHealth | None = None,
+        diagnose: Mapping[str, Callable[[], Awaitable[None]]] | None = None,
+        redact: Callable[[str], str] = str,
     ) -> None:
         self._limit_by_server: dict[str, Limit | None] = {
             name: server.curb.limit for name, server in config.servers.items()
@@ -41,6 +43,8 @@ class CurbMiddleware(Middleware):
         self._approver = approver
         self._audit = audit
         self._health = health
+        self._diagnose = diagnose or {}
+        self._redact = redact
 
     def classify(self, entry: ToolEntry) -> Classification:
         return self._policy.classify(
@@ -71,10 +75,10 @@ class CurbMiddleware(Middleware):
             served[entry.server] = served.get(entry.server, 0) + 1
             if self.classify(entry).action != "deny":
                 visible.append(tool)
-        self._report_backends(served)
+        await self._report_backends(served)
         return visible
 
-    def _report_backends(self, served: dict[str, int]) -> None:
+    async def _report_backends(self, served: dict[str, int]) -> None:
         """FastMCP logs a failing backend and serves a partial list; surface that instead."""
         if self._health is None:
             return
@@ -84,9 +88,21 @@ class CurbMiddleware(Middleware):
         for server, count in expected.items():
             got = served.get(server, 0)
             if got < count:
-                self._health.set(server, f"tools/list returned {got} of {count} tools")
+                reason = await self._why(server)
+                self._health.set(server, f"tools/list returned {got} of {count} tools{reason}")
             else:
                 self._health.clear(server)
+
+    async def _why(self, server: str) -> str:
+        """FastMCP swallows a failing backend's error; ask the backend again to learn it."""
+        probe = self._diagnose.get(server)
+        if probe is None:
+            return ""
+        try:
+            await probe()
+        except Exception as err:
+            return self._redact(f": {err}")
+        return " (it answers when asked directly)"
 
     async def on_call_tool(
         self,

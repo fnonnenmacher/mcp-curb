@@ -47,6 +47,9 @@ accepted as an alias for `servers`, and `inputs` is tolerated and ignored.
 - Presets: `"preset": "atlassian"` expands to a read-pattern list
   (`get`, `search`, `list`, `download`, `read`, `query`, `describe`, `resolve` are `allow`, the rest
   `risky`). Explicit lists replace the preset's list of the same name.
+- Remote (HTTP/SSE) backends receive only the `headers` from the config. HTTP headers sent by the
+  agent (including its bearer token and `Mcp-Protocol-Version`) are never forwarded, so the agent
+  cannot override a backend credential.
 - Stdio backends receive only their explicit `env` block plus a minimal safe base (`PATH`, `HOME`,
   `LANG`, ...). The curb's own environment is not inherited.
 

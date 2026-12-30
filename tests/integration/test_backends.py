@@ -110,7 +110,7 @@ async def test_runtime_partial_list_is_surfaced_in_health(tmp_path: Path) -> Non
     upstream.disable(names={"ping"})  # the backend stops listing it, like an outage would
     async with Client(built.app) as client:
         assert await client.list_tools() == []
-    assert ctl.health.read()[0].error == "tools/list returned 0 of 1 tools"
+    assert ctl.health.read()[0].error.startswith("tools/list returned 0 of 1 tools")
     upstream.enable(names={"ping"})
     async with Client(built.app) as client:
         assert len(await client.list_tools()) == 1
@@ -156,3 +156,32 @@ def test_status_prints_backend_problems(tmp_path: Path) -> None:
     )
     result = CliRunner().invoke(cli, ["status", "--home", str(home), "--json"])
     assert json.loads(result.output)["backend_problems"] == []
+
+
+async def test_runtime_partial_list_names_the_backend_error(tmp_path: Path) -> None:
+    """The parent server swallows a backend's list error; the curb must report the real one."""
+    from tests.integration.http_servers import Backend, serve
+
+    backend = Backend()
+    with serve(backend.app) as url:
+        cfg = Config.model_validate(
+            {
+                "servers": {
+                    "remote": {
+                        "type": "http",
+                        "url": f"{url}/mcp",
+                        "headers": {"X-Backend-Token": Backend.SECRET},
+                        "x-curb": {"allow": ["*"]},
+                    }
+                }
+            }
+        )
+        ctl = controls(tmp_path)
+        built = await build_server(cfg, None, ctl)
+        assert built.issues == {}
+        backend.SECRET = "rotated"  # the backend now rejects the curb's configured credential  # noqa: S105
+        async with Client(built.app) as client:
+            assert await client.list_tools() == []
+    error = ctl.health.read()[0].error
+    assert error.startswith("tools/list returned 0 of 1 tools: ")
+    assert "400" in error or "error" in error.lower()

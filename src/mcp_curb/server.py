@@ -1,11 +1,12 @@
 """Builds the aggregating FastMCP server. All FastMCP specifics live in this module."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from fastmcp import Client, FastMCP
 from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHttpTransport
 from fastmcp.server import create_proxy
+from fastmcp.server.providers.proxy import ProxyClient
 from mcp.server.request_state import RequestStateSecurity
 from pydantic import BaseModel, ConfigDict
 
@@ -57,6 +58,14 @@ def backend_target(server: ServerConfig) -> Target:
     return StreamableHttpTransport(url=server.url, headers=server.headers)
 
 
+def _lister(proxy: FastMCP) -> Callable[[], Awaitable[None]]:
+    async def list_tools() -> None:
+        async with Client(proxy, mode="auto") as client:
+            await client.list_tools()
+
+    return list_tools
+
+
 async def build_server(
     config: Config,
     targets: Mapping[str, Target] | None = None,
@@ -80,13 +89,20 @@ async def build_server(
     # with each backend (falling back to the initialize handshake for older servers) instead of
     # mirroring the front connection's era, which breaks pre-2026 backends.
     proxies: dict[str, FastMCP] = {}
+    diagnose: dict[str, Callable[[], Awaitable[None]]] = {}
     upstream_tools: dict[str, list[str]] = {}
     hints: dict[tuple[str, str], tuple[bool | None, bool | None]] = {}
     issues: dict[str, str] = {}
     for name, target in resolved.items():
         # "raise": the proxy otherwise swallows its own provider error and lists nothing, which
         # would be indistinguishable from a backend that simply has no tools.
-        proxy = create_proxy(target, mode="auto", provider_error_strategy="raise")
+        # forward_incoming_headers=False: the agent's HTTP headers must never reach a backend, or
+        # the agent could override the configured credentials and a front's Mcp-Protocol-Version
+        # would break older servers. Backends get only the headers from the config.
+        proxy = create_proxy(
+            ProxyClient(target, mode="auto", forward_incoming_headers=False),
+            provider_error_strategy="raise",
+        )
         try:
             async with Client(proxy, mode="auto") as client:
                 tools = await client.list_tools()
@@ -94,6 +110,7 @@ async def build_server(
             issues[name] = redact(f"tools/list failed: {err}")
             continue
         proxies[name] = proxy
+        diagnose[name] = _lister(proxy)
         upstream_tools[name] = [tool.name for tool in tools]
         for tool in tools:
             annotations = tool.annotations
@@ -143,6 +160,8 @@ async def build_server(
                 approver=controls.approver,
                 audit=controls.audit,
                 health=controls.health,
+                diagnose=diagnose,
+                redact=redact,
             )
         )
         controls.health.replace(issues)
