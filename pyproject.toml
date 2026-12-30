@@ -1,6 +1,6 @@
 [project]
 name = "mcp-curb"
-version = "0.0.1"
+version = "0.0.2"
 description = "Local guardrails for coding-agent MCP tools: one entry point, read/write policy, approval, rate limits and an audit log."
 readme = "README.md"
 license = "MIT"
