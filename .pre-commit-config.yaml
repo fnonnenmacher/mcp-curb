@@ -34,3 +34,16 @@ repos:
         language: system
         files: ^(pyproject\.toml|uv\.lock)$
         pass_filenames: false
+      - id: docs-drift
+        name: generated docs are up to date
+        # Regenerates docs/reference/*.md and the JSON Schema; prek fails when files change.
+        entry: uv run --frozen python scripts/gen_docs.py
+        language: system
+        files: ^(src/mcp_curb/|scripts/gen_docs\.py|docs/reference/|docs/assets/mcp-curb\.schema\.json)
+        pass_filenames: false
+      - id: zensical
+        name: zensical build --strict
+        entry: uv run --frozen zensical build --strict
+        language: system
+        files: ^(docs/|zensical\.toml)
+        pass_filenames: false

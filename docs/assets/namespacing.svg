@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 325" width="960" height="325" role="img" aria-labelledby="t d">
+<title id="t">Namespacing</title><desc id="d">Upstream tool names are prefixed with the server namespace unless they already start with it. Policy matches the un-prefixed upstream name.</desc>
+<style>
+  :root{--bg:#ffffff;--fg:#1f2937;--mut:#6b7280;--box:#f3f4f6;--line:#9ca3af;--acc:#2563eb;--accbg:#dbeafe;--warn:#b45309;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2;--ok:#047857;--okbg:#d1fae5}
+  @media (prefers-color-scheme:dark){:root{--bg:#111827;--fg:#e5e7eb;--mut:#9ca3af;--box:#1f2937;--line:#6b7280;--acc:#60a5fa;--accbg:#1e3a8a;--warn:#fbbf24;--warnbg:#78350f;--bad:#f87171;--badbg:#7f1d1d;--ok:#34d399;--okbg:#064e3b}}
+  text{font:14px system-ui,-apple-system,Segoe UI,sans-serif;fill:var(--fg)}
+  .m{fill:var(--mut);font-size:12px}.t{font-weight:600}.c{text-anchor:middle}
+  .box{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+  .acc{fill:var(--accbg);stroke:var(--acc);stroke-width:1.5}
+  .warn{fill:var(--warnbg);stroke:var(--warn);stroke-width:1.5}
+  .bad{fill:var(--badbg);stroke:var(--bad);stroke-width:1.5}
+  .ok{fill:var(--okbg);stroke:var(--ok);stroke-width:1.5}
+  .bound{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:7 5}
+  .arrow{stroke:var(--mut);stroke-width:1.6;fill:none;marker-end:url(#h)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+</style>
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9ca3af"/></marker></defs>
+<rect width="960" height="325" fill="var(--bg)"/>
+<text class="t" x="20" y="34">Server key in mcp.json: <tspan class="mono">jira</tspan> (namespace = <tspan class="mono">jira</tspan>)</text><text class="m" x="20" y="70">Upstream tool (policy matches this)</text><text class="m" x="400" y="70">Exposed to the agent</text><rect class="box" x="20" y="86" width="300" height="46" rx="8"/><text class="t c" x="170.0" y="114.0"><tspan class="mono">update_issue</tspan></text><rect class="acc" x="400" y="86" width="300" height="46" rx="8"/><text class="t c" x="550.0" y="114.0"><tspan class="mono">jira_update_issue</tspan></text><path class="arrow" d="M320 109H400"/><text class="m c" x="360" y="102" style="font-size:10px"></text><text class="m" x="715" y="115" style="font-size:12px">prefix added</text><rect class="box" x="20" y="152" width="300" height="46" rx="8"/><text class="t c" x="170.0" y="180.0"><tspan class="mono">jira_get_issue</tspan></text><rect class="ok" x="400" y="152" width="300" height="46" rx="8"/><text class="t c" x="550.0" y="180.0"><tspan class="mono">jira_get_issue</tspan></text><path class="arrow" d="M320 175H400"/><text class="m c" x="360" y="168" style="font-size:10px"></text><text class="m" x="715" y="181" style="font-size:12px">no stutter: already prefixed</text><rect class="box" x="20" y="218" width="300" height="46" rx="8"/><text class="t c" x="170.0" y="246.0"><tspan class="mono">delete_issue</tspan></text><rect class="bad" x="400" y="218" width="300" height="46" rx="8"/><text class="t c" x="550.0" y="246.0"><tspan class="mono">(hidden)</tspan></text><path class="arrow" d="M320 241H400"/><text class="m c" x="360" y="234" style="font-size:10px"></text><text class="m" x="715" y="247" style="font-size:12px">deny rule: not listed, call rejected</text><text class="m" x="20" y="300">Override: x-curb.namespace "tix" gives tix_update_issue; "" exposes names unchanged. Collisions are a startup error.</text>
+</svg>

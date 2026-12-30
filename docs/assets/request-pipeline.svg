@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 320" width="850" height="320" role="img" aria-labelledby="t d">
+<title id="t">Request pipeline</title><desc id="d">A tool call is classified, risky calls need approval and pass a rate limit, then it is forwarded to the backend. Every outcome is audited.</desc>
+<style>
+  :root{--bg:#ffffff;--fg:#1f2937;--mut:#6b7280;--box:#f3f4f6;--line:#9ca3af;--acc:#2563eb;--accbg:#dbeafe;--warn:#b45309;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2;--ok:#047857;--okbg:#d1fae5}
+  @media (prefers-color-scheme:dark){:root{--bg:#111827;--fg:#e5e7eb;--mut:#9ca3af;--box:#1f2937;--line:#6b7280;--acc:#60a5fa;--accbg:#1e3a8a;--warn:#fbbf24;--warnbg:#78350f;--bad:#f87171;--badbg:#7f1d1d;--ok:#34d399;--okbg:#064e3b}}
+  text{font:14px system-ui,-apple-system,Segoe UI,sans-serif;fill:var(--fg)}
+  .m{fill:var(--mut);font-size:12px}.t{font-weight:600}.c{text-anchor:middle}
+  .box{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+  .acc{fill:var(--accbg);stroke:var(--acc);stroke-width:1.5}
+  .warn{fill:var(--warnbg);stroke:var(--warn);stroke-width:1.5}
+  .bad{fill:var(--badbg);stroke:var(--bad);stroke-width:1.5}
+  .ok{fill:var(--okbg);stroke:var(--ok);stroke-width:1.5}
+  .bound{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:7 5}
+  .arrow{stroke:var(--mut);stroke-width:1.6;fill:none;marker-end:url(#h)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+</style>
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9ca3af"/></marker></defs>
+<rect width="850" height="320" fill="var(--bg)"/>
+<rect class="box" x="15" y="70" width="120" height="80" rx="8"/><text class="t c" x="75.0" y="106.0">tools/call</text><text class="m c" x="75.0" y="124.0">agent request</text><rect class="acc" x="155" y="70" width="120" height="80" rx="8"/><text class="t c" x="215.0" y="97.0">Classify</text><text class="m c" x="215.0" y="115.0">glob on upstream</text><text class="m c" x="215.0" y="133.0">name, first match</text><rect class="warn" x="295" y="70" width="120" height="80" rx="8"/><text class="t c" x="355.0" y="97.0">Approval</text><text class="m c" x="355.0" y="115.0">risky only</text><text class="m c" x="355.0" y="133.0">(elicitation)</text><rect class="warn" x="435" y="70" width="120" height="80" rx="8"/><text class="t c" x="495.0" y="97.0">Rate limit</text><text class="m c" x="495.0" y="115.0">atomic check</text><text class="m c" x="495.0" y="133.0">+ increment</text><rect class="acc" x="575" y="70" width="120" height="80" rx="8"/><text class="t c" x="635.0" y="106.0">Forward</text><text class="m c" x="635.0" y="124.0">to backend</text><rect class="ok" x="715" y="70" width="120" height="80" rx="8"/><text class="t c" x="775.0" y="106.0">Audit</text><text class="m c" x="775.0" y="124.0">always written</text><path class="arrow" d="M135 110H155"/><path class="arrow" d="M275 110H295"/><path class="arrow" d="M415 110H435"/><path class="arrow" d="M555 110H575"/><path class="arrow" d="M695 110H715"/><rect class="bad" x="155" y="210" width="120" height="60" rx="8"/><text class="t c" x="215.0" y="236.0">deny</text><text class="m c" x="215.0" y="254.0">MCP error</text><rect class="bad" x="295" y="210" width="120" height="60" rx="8"/><text class="t c" x="355.0" y="236.0">declined / timeout</text><text class="m c" x="355.0" y="254.0">MCP error</text><rect class="bad" x="435" y="210" width="120" height="60" rx="8"/><text class="t c" x="495.0" y="236.0">limit reached</text><text class="m c" x="495.0" y="254.0">MCP error</text><path class="arrow" d="M215 150V210"/><path class="arrow" d="M355 150V210"/><path class="arrow" d="M495 150V210"/><text class="m" x="15" y="190">allow skips approval and limit</text><text class="m" x="15" y="206">errors above are audited too</text><path class="arrow" d="M215 270V300H775V150"/>
+</svg>
