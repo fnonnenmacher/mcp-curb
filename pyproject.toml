@@ -3,7 +3,7 @@ name = "mcp-curb"
 version = "0.0.1"
 description = "Local guardrails for coding-agent MCP tools: one entry point, read/write policy, approval, rate limits and an audit log."
 readme = "README.md"
-license = "Apache-2.0"
+license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Fabian Nonnenmacher" }]
 requires-python = ">=3.12"

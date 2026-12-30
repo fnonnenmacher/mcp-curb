@@ -13,8 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         python: ["3.12", "3.13"]
+        include:
+          # macOS is where most developers run the curb: it exercises detached start/stop,
+          # signals, file modes, SQLite WAL and the stdio backend environment on a second OS.
+          # One Python version keeps the (pricier) macOS minutes low.
+          - os: macos-latest
+            python: "3.13"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
