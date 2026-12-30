@@ -1,8 +1,6 @@
 # Every commit to main that changes the package is released to PyPI (no release branch, no tags).
-# The version bump after a release is still COMMENTED OUT: it needs a bot credential that can push
-# to a protected main (see docs/development/releasing.md). Until it is enabled, bump the version in
-# pyproject.toml by hand before merging the next package change, or the upload fails loudly because
-# PyPI refuses to re-upload a version.
+# After a successful release the `bump` job commits the next patch version back to main so the next
+# release can be published (PyPI refuses to re-upload a version).
 # The PyPI trusted publisher is configured for this file name: do not rename it.
 name: main
 
@@ -93,36 +91,31 @@ jobs:
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
-  # ---------------------------------------------------------------------------------------------
-  # DISABLED: bump. Needs a credential allowed to bypass the protected-main PR rule (GitHub App
-  # token or deploy key) stored as RELEASE_BOT_TOKEN; the default GITHUB_TOKEN is not enough.
-  # The bump commit carries [skip release] and is authored by the bot, so `release` skips it.
-  # ---------------------------------------------------------------------------------------------
-  #
-  # bump:
-  #   needs: release
-  #   runs-on: ubuntu-latest
-  #   permissions:
-  #     contents: write
-  #   steps:
-  #     # Needs a credential allowed to bypass the protected-main PR rule (GitHub App token or
-  #     # deploy key); the default GITHUB_TOKEN is not enough. See docs/development/releasing.md.
-  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  #       with:
-  #         token: ${{ secrets.RELEASE_BOT_TOKEN }}
-  #     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-  #     - name: Bump version (patch; [minor] / [major] in the released commit message)
-  #       env:
-  #         MESSAGE: ${{ github.event.head_commit.message }}
-  #       run: |
-  #         case "$MESSAGE" in
-  #           *"[major]"*) part=major ;;
-  #           *"[minor]"*) part=minor ;;
-  #           *) part=patch ;;
-  #         esac
-  #         uv version --bump "$part"
-  #         uv lock
-  #         git config user.name "mcp-curb release bot"
-  #         git config user.email "release-bot@users.noreply.github.com"
-  #         git commit -am "Bump version [skip release]"
-  #         git push
+  bump:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the bump commit with the workflow's own GITHUB_TOKEN
+    steps:
+      # The default token can push to main only while main has no branch protection or ruleset
+      # requiring pull requests/checks. If that changes, use a GitHub App token or deploy key
+      # here instead (see docs/development/releasing.md).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Bump version (patch; put [minor] or [major] in the released commit message)
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          case "$MESSAGE" in
+            *"[major]"*) part=major ;;
+            *"[minor]"*) part=minor ;;
+            *) part=patch ;;
+          esac
+          uv version --bump "$part"
+          uv lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Bump version [skip release]"
+          git push origin HEAD:main
