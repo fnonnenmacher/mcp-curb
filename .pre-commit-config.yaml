@@ -3,7 +3,9 @@ repos:
   - repo: builtin
     hooks:
       - id: end-of-file-fixer
+        exclude: ^src/mcp_curb/static/  # vendored, kept byte-identical
       - id: trailing-whitespace
+        exclude: ^src/mcp_curb/static/
       - id: check-toml
       - id: check-yaml
       - id: check-json

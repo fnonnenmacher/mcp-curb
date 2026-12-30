@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcp-curb audit</title>
+<script src="/audit/htmx.min.js"></script>
+<style>
+  :root { color-scheme: light dark; --muted: #6b7280; --line: #8884; }
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 70rem; padding: 1rem 16px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .3rem .6rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  code { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+  .deny, .risky-denied, .limit-exceeded { color: #b91c1c; }
+  .risky-approved { color: #b45309; }
+  .muted { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>mcp-curb audit</h1>
+<p class="muted">Read-only. Tool arguments are redacted previews. <a href="/audit.json?n=100">JSON</a></p>
+<h2>Limit usage</h2>
+<div class="scroll">$limits</div>
+<h2>Calls per server</h2>
+<div class="scroll">$counts</div>
+<h2>Recent calls</h2>
+<form hx-get="/audit/rows" hx-target="#rows" hx-trigger="change, submit">
+  <label>Decision <select name="decision">$decision_options</select></label>
+  <label>Server <select name="server">$server_options</select></label>
+</form>
+<div id="rows" class="scroll" hx-get="/audit/rows" hx-trigger="every 3s" hx-include="closest body form">
+$rows
+</div>
+</body>
+</html>
