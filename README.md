@@ -46,4 +46,4 @@ uv lock --upgrade                # refresh uv.lock
 
 ## License
 
-Apache-2.0
+MIT
