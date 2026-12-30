@@ -4,6 +4,12 @@
 
 ## The curb runs in a separate process from the agent
 
+![Process separation: agent host process and executed code versus the curb](../assets/process-separation.svg)
+
+The core problem: the agent host process and the code the agent executes are one trust domain.
+Whatever the model makes them run can read that process's memory, environment and files. The
+curb must never be the same process as either of them.
+
 The curb is its own operating-system process. It is not a library or plugin inside the agent, and
 the agent never loads its code, policy or credentials. Backend servers are children or remote
 peers of the curb, never of the agent. That separation is what makes any isolation possible; how
