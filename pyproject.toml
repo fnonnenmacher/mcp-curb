@@ -6,6 +6,21 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Fabian Nonnenmacher" }]
+keywords = ["mcp", "model-context-protocol", "ai-agents", "guardrails", "policy", "audit", "proxy"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development",
+    "Typing :: Typed",
+]
 requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.2.12,<4.3",
@@ -13,6 +28,12 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "typer>=0.32.0",
 ]
+
+[project.urls]
+Homepage = "https://nonnenmacher.dev/mcp-curb/"
+Documentation = "https://nonnenmacher.dev/mcp-curb/"
+Repository = "https://github.com/fnonnenmacher/mcp-curb"
+Issues = "https://github.com/fnonnenmacher/mcp-curb/issues"
 
 [project.scripts]
 mcp-curb = "mcp_curb.cli:app"
