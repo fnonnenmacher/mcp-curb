@@ -29,7 +29,7 @@ mcp-curb version --latest            # installed version, and whether a newer on
 ```
 
 Point the agent at `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <token>`. The
-[documentation](https://fnonnenmacher.github.io/mcp-curb/) covers configuration, the threat model,
+[documentation](https://nonnenmacher.dev/mcp-curb/) covers configuration, the threat model,
 agent setup and the hardened recipe.
 
 ## Development setup

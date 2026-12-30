@@ -7,7 +7,7 @@ accepted as an alias for `servers`, and `inputs` is tolerated and ignored.
 
 ```json
 {
-  "$schema": "https://fnonnenmacher.github.io/mcp-curb/assets/mcp-curb.schema.json",
+  "$schema": "https://nonnenmacher.dev/mcp-curb/assets/mcp-curb.schema.json",
   "servers": {
     "jira": {
       "type": "http",

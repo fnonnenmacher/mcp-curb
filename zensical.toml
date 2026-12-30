@@ -1,7 +1,7 @@
 [project]
 site_name = "mcp-curb"
 site_description = "Local guardrails for coding-agent MCP tools."
-site_url = "https://fnonnenmacher.github.io/mcp-curb/"
+site_url = "https://nonnenmacher.dev/mcp-curb/"
 nav = [
   { "Overview" = "index.md" },
   { "Concepts" = [
