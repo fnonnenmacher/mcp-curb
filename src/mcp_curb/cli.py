@@ -16,6 +16,7 @@ from mcp_curb import lifecycle
 from mcp_curb.audit import AuditEntry, follow, parse_since, read_entries
 from mcp_curb.auth import ensure_token
 from mcp_curb.env import EnvSubstitutionError, Redactor
+from mcp_curb.health import BackendHealth
 from mcp_curb.home import resolve_home
 from mcp_curb.limit import LimitStore
 from mcp_curb.namespacing import NamespaceError
@@ -72,7 +73,9 @@ def serve(
     paths = Paths.for_home(resolve_home(home), cfg)
 
     async def run() -> None:
-        asgi, _ = await build_app(cfg, paths, redactor)
+        asgi, built = await build_app(cfg, paths, redactor)
+        for server, error in built.issues.items():
+            typer.echo(f"ERROR backend {server} is not served: {error}", err=True)
         server = uvicorn.Server(
             uvicorn.Config(asgi, host=listen.host, port=listen.port, log_level="info")
         )
@@ -178,6 +181,9 @@ def status(
         "url": f"{info.url}/mcp" if info and running else None,
         "uptime_seconds": int(time.time() - paths.pid.stat().st_mtime) if running else None,
         "limit_usage": usage,
+        "backend_problems": [p.model_dump() for p in BackendHealth(paths.backends).read()]
+        if running
+        else [],
     }
     if as_json:
         typer.echo(json.dumps(report))
@@ -189,6 +195,8 @@ def status(
             )
             for bucket, used in usage.items():
                 typer.echo(f"limit:   {bucket}: {used} used")
+            for problem in report["backend_problems"]:
+                typer.echo(f"backend: {problem['server']}: {problem['error']}")
         else:
             typer.echo("not running")
     raise typer.Exit(0 if running else EXIT_NOT_RUNNING)
@@ -199,7 +207,7 @@ def check(config: ConfigOption, env_file: EnvFileOption = None) -> None:
     """Validate the config, connect to every backend and list each tool's classification."""
     cfg, redactor = _load(config, env_file)
     try:
-        built = asyncio.run(build_server(cfg))
+        built = asyncio.run(build_server(cfg, redact=redactor.mask))
     except NamespaceError as err:
         typer.echo(f"error: {err}", err=True)
         raise typer.Exit(1) from err
@@ -217,6 +225,15 @@ def check(config: ConfigOption, env_file: EnvFileOption = None) -> None:
     widths = [max(len(r[i]) for r in [header, *rows]) for i in range(5)]
     for row in [header, *rows]:
         typer.echo("  ".join(cell.ljust(w) for cell, w in zip(row, widths, strict=True)).rstrip())
+    if built.issues:
+        typer.echo("")
+        for server, error in built.issues.items():
+            typer.echo(f"error: backend {server} is not served: {error}", err=True)
+        typer.echo(
+            f"\n{len(rows)} tools; {len(built.issues)} of {len(cfg.servers)} backends failed",
+            err=True,
+        )
+        raise typer.Exit(1)
     typer.echo(f"\n{len(rows)} tools from {len(cfg.servers)} servers; config OK")
 
 

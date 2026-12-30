@@ -12,7 +12,13 @@ approval was obtained, so a faked approval can only do bounded damage.
 not declare elicitation support. Set `on_no_elicit` to `allow` to let such clients proceed (the rate limit still applies), or use
 a client that supports elicitation.
 
-**A backend added a tool, why is it missing?** Tool lists are read at startup. Restart the curb.
+**A backend added a tool, why is it missing?** Tool lists are read at startup, and an unknown tool
+is hidden and rejected so it cannot bypass policy. Restart the curb.
+
+**Tools of a backend are missing, with no error in the agent?** Look at `mcp-curb status` and the
+Backends section of `/audit`: a backend that fails to list its tools is reported there with the
+error. `mcp-curb check` exits 1 in that case. Backends of any MCP protocol era work; the curb
+negotiates the version with each one.
 
 **Why is a tool called `jira_get_issue` and not `jira_jira_get_issue`?** The prefix is not added
 when the upstream name already starts with the namespace.

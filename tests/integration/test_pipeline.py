@@ -8,6 +8,7 @@ from fastmcp.exceptions import ToolError
 
 from mcp_curb.approval import ElicitationApprover
 from mcp_curb.audit import AuditLog, read_entries
+from mcp_curb.health import BackendHealth
 from mcp_curb.limit import LimitStore
 from mcp_curb.server import Controls, build_server
 from mcp_curb.settings import Config
@@ -35,6 +36,7 @@ def controls(tmp_path: Path, on_no_elicit: Literal["deny", "allow"] = "deny") ->
         limits=LimitStore(tmp_path / "state.db"),
         approver=ElicitationApprover(on_no_elicit),
         audit=AuditLog(tmp_path / "audit.jsonl"),
+        health=BackendHealth(tmp_path / "backends.json"),
     )
 
 

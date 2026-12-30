@@ -13,6 +13,7 @@ from fastmcp.tools.base import InputRequiredToolResult, ToolResult
 from mcp_curb.approval import ApprovalCall, Approver, NeedsInput
 from mcp_curb.audit import AuditLog, Decision, digest_args, preview_args
 from mcp_curb.compat import drop_continuation
+from mcp_curb.health import BackendHealth
 from mcp_curb.limit import LimitStore
 from mcp_curb.namespacing import ToolEntry
 from mcp_curb.policy import Classification, PolicyEngine
@@ -29,6 +30,7 @@ class CurbMiddleware(Middleware):
         limits: LimitStore,
         approver: Approver,
         audit: AuditLog,
+        health: BackendHealth | None = None,
     ) -> None:
         self._limit_by_server: dict[str, Limit | None] = {
             name: server.curb.limit for name, server in config.servers.items()
@@ -38,6 +40,7 @@ class CurbMiddleware(Middleware):
         self._limits = limits
         self._approver = approver
         self._audit = audit
+        self._health = health
 
     def classify(self, entry: ToolEntry) -> Classification:
         return self._policy.classify(
@@ -60,12 +63,30 @@ class CurbMiddleware(Middleware):
     ) -> Sequence[Tool]:
         tools = await call_next(context)
         visible = []
+        served: dict[str, int] = {}
         for tool in tools:
             entry = self._tools.get(tool.name)
-            if entry is not None and self.classify(entry).action == "deny":
+            if entry is None:  # not known at startup: hidden, and rejected on call
                 continue
-            visible.append(tool)
+            served[entry.server] = served.get(entry.server, 0) + 1
+            if self.classify(entry).action != "deny":
+                visible.append(tool)
+        self._report_backends(served)
         return visible
+
+    def _report_backends(self, served: dict[str, int]) -> None:
+        """FastMCP logs a failing backend and serves a partial list; surface that instead."""
+        if self._health is None:
+            return
+        expected: dict[str, int] = {}
+        for entry in self._tools.values():
+            expected[entry.server] = expected.get(entry.server, 0) + 1
+        for server, count in expected.items():
+            got = served.get(server, 0)
+            if got < count:
+                self._health.set(server, f"tools/list returned {got} of {count} tools")
+            else:
+                self._health.clear(server)
 
     async def on_call_tool(
         self,
@@ -75,8 +96,10 @@ class CurbMiddleware(Middleware):
         name = context.message.name
         arguments = context.message.arguments
         entry = self._tools.get(name)
-        if entry is None:  # unknown tool: let FastMCP produce its normal error
-            return await call_next(context)
+        if entry is None:
+            # Not classified at startup (a tool a backend added later, or a backend that failed
+            # to list): fail closed rather than forward a call no rule has seen.
+            raise ToolError(f"{name} is unknown to the curb; restart it to pick up new tools")
         verdict = self.classify(entry)
         fastmcp_context = context.fastmcp_context
         try:

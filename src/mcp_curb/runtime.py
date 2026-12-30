@@ -14,6 +14,7 @@ from mcp_curb.approval import ElicitationApprover
 from mcp_curb.audit import AuditLog
 from mcp_curb.auth import BearerAuth, ensure_token
 from mcp_curb.env import Redactor
+from mcp_curb.health import BackendHealth
 from mcp_curb.limit import LimitStore
 from mcp_curb.server import Controls, CurbServer, build_server
 from mcp_curb.settings import Config
@@ -29,6 +30,7 @@ class Paths(BaseModel):
     pid: Path
     log: Path
     token: Path
+    backends: Path
 
     @classmethod
     def for_home(cls, home: Path, config: Config | None = None) -> "Paths":
@@ -41,6 +43,7 @@ class Paths(BaseModel):
             pid=home / "curb.pid",
             log=home / "curb.log",
             token=home / "token",
+            backends=home / "backends.json",
         )
 
 
@@ -61,10 +64,11 @@ async def build_app(
         limits=limits,
         approver=ElicitationApprover(config.curb.on_no_elicit),
         audit=audit,
+        health=BackendHealth(paths.backends),
     )
-    built = await build_server(config, targets, controls)
+    built = await build_server(config, targets, controls, redactor.mask)
 
-    page = AuditPage(config, paths.audit, limits)
+    page = AuditPage(config, paths.audit, limits, controls.health)
 
     @built.app.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> Response:

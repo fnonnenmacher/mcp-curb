@@ -21,6 +21,9 @@ It reads the file directly, so no running server is needed; `MCP_CURB_HOME` is h
 through the vendored htmx, filterable by decision and server), per-server counts and limit usage.
 `/audit.json?n=100` returns the same data as JSON.
 
+The **Backends** section lists every backend that is not serving all its tools, with the error
+and the time it started. `mcp-curb status` prints the same problems.
+
 The page exposes tool arguments, so it needs the bearer token. `open` visits
 `/audit?token=...` once, which sets an `HttpOnly; SameSite=Strict` cookie and redirects to a
 token-free URL. The cookie authorizes only `/audit`, never the MCP endpoint. The page is

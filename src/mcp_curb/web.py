@@ -13,6 +13,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 
 from mcp_curb.audit import AuditEntry, read_entries
+from mcp_curb.health import BackendHealth
 from mcp_curb.limit import LimitStore
 from mcp_curb.settings import Config
 
@@ -57,8 +58,11 @@ def render_rows(entries: list[AuditEntry]) -> str:
 
 
 class AuditPage:
-    def __init__(self, config: Config, audit_path: Path, limits: LimitStore) -> None:
+    def __init__(
+        self, config: Config, audit_path: Path, limits: LimitStore, health: BackendHealth
+    ) -> None:
         self.config = config
+        self.health = health
         self.audit_path = audit_path
         self.limits = limits
         self._template = Template((_PKG / "templates" / "audit.html").read_text(encoding="utf-8"))
@@ -97,6 +101,14 @@ class AuditPage:
         ]
         servers = sorted(self.config.servers)
         html = self._template.substitute(
+            problems=_table(
+                ["backend", "problem", "since (UTC)"],
+                [
+                    [_cell(p.server), _cell(p.error, css="deny"), _cell(p.since.replace("T", " "))]
+                    for p in self.health.read()
+                ],
+                "All backends serve their tools.",
+            ),
             limits=_table(["bucket", "used", "window resets"], self._limit_rows(), "No limits."),
             counts=_table(["server", "decision", "calls"], count_rows, "No calls yet."),
             decision_options="".join(

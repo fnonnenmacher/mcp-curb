@@ -57,8 +57,9 @@ assumes the operator runs it so the agent cannot read its memory, environment, f
 - **Approval needs elicitation support in the client.** The curb supports both protocol eras (see
   [Request pipeline](pipeline.md)), but a client that does not declare elicitation, or does not
   show the prompt, falls back to `on_no_elicit` (`deny` by default).
-- **Tool lists are read at startup.** Tools a backend adds later are not visible until the curb
-  restarts.
+- **Tool lists are read at startup.** A tool a backend adds later is hidden and rejected
+  ("unknown to the curb") until the curb restarts, so it can never skip a deny rule. A backend
+  whose listing fails at startup is not served at all until the curb restarts.
 - **Rate limits apply to risky calls only.** `allow` calls are never limited.
 
 ## Wording

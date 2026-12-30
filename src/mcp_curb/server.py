@@ -1,6 +1,6 @@
 """Builds the aggregating FastMCP server. All FastMCP specifics live in this module."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from fastmcp import Client, FastMCP
@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict
 
 from mcp_curb.approval import STATE_TTL_SECONDS, Approver
 from mcp_curb.audit import AuditLog
+from mcp_curb.health import BackendHealth
 from mcp_curb.limit import LimitStore
 from mcp_curb.middleware import CurbMiddleware
 from mcp_curb.namespacing import ToolEntry, build_mapping, namespace_for
@@ -29,6 +30,7 @@ class Controls(BaseModel):
     limits: LimitStore
     approver: Approver
     audit: AuditLog
+    health: BackendHealth
 
 
 class CurbServer(BaseModel):
@@ -38,6 +40,7 @@ class CurbServer(BaseModel):
 
     app: FastMCP
     tools: list[ToolEntry]
+    issues: dict[str, str] = {}  # server -> why its tools are not served
 
 
 def backend_target(server: ServerConfig) -> Target:
@@ -58,22 +61,39 @@ async def build_server(
     config: Config,
     targets: Mapping[str, Target] | None = None,
     controls: Controls | None = None,
+    redact: Callable[[str], str] = str,
 ) -> CurbServer:
     """Connect to every backend, compute exposed names, mount the namespaced proxies.
 
     ``targets`` overrides the transport per server key (used by tests for in-memory backends).
-    Without ``controls`` the server is a plain pass-through aggregator.
+    Without ``controls`` the server is a plain pass-through aggregator. A backend whose listing
+    fails is reported in ``CurbServer.issues`` (error text passed through ``redact``) and not
+    mounted, so the other backends keep working and nothing from it can bypass policy later.
     """
     resolved = {
         name: (targets or {}).get(name) or backend_target(server)
         for name, server in config.servers.items()
     }
 
+    # List every backend through the very proxy that will serve it, so that startup, `check` and
+    # the live server share one code path. ``mode="auto"`` lets the proxy negotiate the protocol
+    # with each backend (falling back to the initialize handshake for older servers) instead of
+    # mirroring the front connection's era, which breaks pre-2026 backends.
+    proxies: dict[str, FastMCP] = {}
     upstream_tools: dict[str, list[str]] = {}
     hints: dict[tuple[str, str], tuple[bool | None, bool | None]] = {}
+    issues: dict[str, str] = {}
     for name, target in resolved.items():
-        async with Client(target) as client:
-            tools = await client.list_tools()
+        # "raise": the proxy otherwise swallows its own provider error and lists nothing, which
+        # would be indistinguishable from a backend that simply has no tools.
+        proxy = create_proxy(target, mode="auto", provider_error_strategy="raise")
+        try:
+            async with Client(proxy, mode="auto") as client:
+                tools = await client.list_tools()
+        except Exception as err:
+            issues[name] = redact(f"tools/list failed: {err}")
+            continue
+        proxies[name] = proxy
         upstream_tools[name] = [tool.name for tool in tools]
         for tool in tools:
             annotations = tool.annotations
@@ -92,7 +112,7 @@ async def build_server(
                 "destructive": hints[(e.server, e.upstream)][1],
             }
         )
-        for e in build_mapping({n: (namespaces[n], upstream_tools[n]) for n in resolved})
+        for e in build_mapping({n: (namespaces[n], upstream_tools[n]) for n in proxies})
     ]
 
     # requestState of multi-round-trip approvals is sealed under a per-process key: a pending
@@ -104,7 +124,7 @@ async def build_server(
             ttl=STATE_TTL_SECONDS, audience="mcp-curb"
         ),
     )
-    for name, target in resolved.items():
+    for name, proxy in proxies.items():  # a backend that failed to list is not mounted
         namespace = namespaces[name]
         # FastMCP prefixes every tool; strip the prefix first where upstream already has it.
         renames = {
@@ -112,7 +132,7 @@ async def build_server(
             for e in entries
             if e.server == name and namespace and e.upstream.startswith(f"{namespace}_")
         }
-        app.mount(create_proxy(target), namespace=namespace or None, tool_names=renames or None)
+        app.mount(proxy, namespace=namespace or None, tool_names=renames or None)
     if controls is not None:
         app.add_middleware(
             CurbMiddleware(
@@ -122,6 +142,8 @@ async def build_server(
                 limits=controls.limits,
                 approver=controls.approver,
                 audit=controls.audit,
+                health=controls.health,
             )
         )
-    return CurbServer(app=app, tools=entries)
+        controls.health.replace(issues)
+    return CurbServer(app=app, tools=entries, issues=issues)
