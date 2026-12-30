@@ -1,11 +1,13 @@
 # Releasing
 
-!!! warning "Publishing is disabled for now"
-    The package version is `0.0.1` and the publish and version-bump jobs in
-    `.github/workflows/main.yml` are commented out until publishing has been tested manually and
-    approved.
+!!! warning "Publishing is on, the automatic version bump is not"
+    A push to `main` that changes the package (`src/`, `pyproject.toml`, `uv.lock`, `LICENSE`)
+    publishes the version in `pyproject.toml` to PyPI. PyPI never accepts the same version twice,
+    so until the `bump` job in `.github/workflows/main.yml` is enabled, raise the version in
+    `pyproject.toml` by hand before merging the next package change. Docs-only commits do not
+    release.
 
-The intended flow, once enabled:
+The flow:
 
 - There is no release branch and no tags: every commit to `main` that changes the package is
   released automatically (`uv build`, then PyPI trusted publishing).
@@ -16,10 +18,13 @@ The intended flow, once enabled:
 
 ## One-time setup
 
-1. **PyPI trusted publisher** for the project, workflow file `main.yml` (the publishing job lives
-   in that file; do not rename it without updating PyPI) and environment `pypi`.
+1. **PyPI trusted publisher** (done): repository `fnonnenmacher/mcp-curb`, workflow file
+   `main.yml` (the publishing job lives in that file; do not rename it without updating PyPI),
+   environment left as "any". The job runs in the GitHub environment `pypi`, which GitHub creates on
+   first use; add required reviewers there if you want a manual approval before each release.
 2. **Bypass credential for the bump commit.** Pushing to a protected `main` needs a credential
    allowed to bypass the pull-request rule: a GitHub App token or a deploy key. The default
    `GITHUB_TOKEN` is not enough. Store it as a secret and use it in the `bump` job.
 3. **GitHub Pages**: set the source to "GitHub Actions".
-4. Enable the commented jobs in `main.yml`.
+4. Optional, to automate versions: store the credential from step 2 as the secret
+   `RELEASE_BOT_TOKEN` and uncomment the `bump` job in `main.yml`.

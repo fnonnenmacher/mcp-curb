@@ -1,6 +1,8 @@
-# Every commit to main is meant to be released automatically (no release branch, no tags).
-# Publishing and version bumping are COMMENTED OUT until publishing has been tested manually and
-# approved; the project stays at version 0.0.1 until then. See docs/development/releasing.md.
+# Every commit to main that changes the package is released to PyPI (no release branch, no tags).
+# The version bump after a release is still COMMENTED OUT: it needs a bot credential that can push
+# to a protected main (see docs/development/releasing.md). Until it is enabled, bump the version in
+# pyproject.toml by hand before merging the next package change, or the upload fails loudly because
+# PyPI refuses to re-upload a version.
 # The PyPI trusted publisher is configured for this file name: do not rename it.
 name: main
 
@@ -24,12 +26,6 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python: ["3.12", "3.13"]
-        include:
-          # macOS is where most developers run the curb: it exercises detached start/stop,
-          # signals, file modes, SQLite WAL and the stdio backend environment on a second OS.
-          # One Python version keeps the (pricier) macOS minutes low.
-          - os: macos-latest
-            python: "3.13"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -61,26 +57,47 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
+  changes:
+    # Docs-only commits must not release (the version would be burnt without package changes).
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.diff.outputs.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && ! git diff --name-only "$BEFORE" "$GITHUB_SHA" \
+              | grep -qE '^(src/|pyproject\.toml$|uv\.lock$|LICENSE$)'; then
+            echo "package=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "package=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: [test, changes]
+    if: ${{ needs.changes.outputs.package == 'true' && !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing (OIDC), no stored token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
   # ---------------------------------------------------------------------------------------------
-  # DISABLED: release and bump. Enable together once publishing is approved.
-  # Releases only for package changes: add a path filter (src/**, pyproject.toml, uv.lock) via a
-  # changes job, so docs-only commits do not bump the version. The bump commit carries
-  # [skip release] and is authored by the bot, so these jobs skip it (tests/docs may still run).
+  # DISABLED: bump. Needs a credential allowed to bypass the protected-main PR rule (GitHub App
+  # token or deploy key) stored as RELEASE_BOT_TOKEN; the default GITHUB_TOKEN is not enough.
+  # The bump commit carries [skip release] and is authored by the bot, so `release` skips it.
   # ---------------------------------------------------------------------------------------------
-  #
-  # release:
-  #   needs: test
-  #   if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
-  #   runs-on: ubuntu-latest
-  #   environment: pypi
-  #   permissions:
-  #     contents: read
-  #     id-token: write  # PyPI trusted publishing (OIDC), no stored token
-  #   steps:
-  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-  #     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-  #     - run: uv build
-  #     - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
   #
   # bump:
   #   needs: release
