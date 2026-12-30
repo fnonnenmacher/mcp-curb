@@ -6,9 +6,10 @@ from typing import Any
 from fastmcp import Client, FastMCP
 from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHttpTransport
 from fastmcp.server import create_proxy
+from mcp.server.request_state import RequestStateSecurity
 from pydantic import BaseModel, ConfigDict
 
-from mcp_curb.approval import Approver
+from mcp_curb.approval import STATE_TTL_SECONDS, Approver
 from mcp_curb.audit import AuditLog
 from mcp_curb.limit import LimitStore
 from mcp_curb.middleware import CurbMiddleware
@@ -94,7 +95,15 @@ async def build_server(
         for e in build_mapping({n: (namespaces[n], upstream_tools[n]) for n in resolved})
     ]
 
-    app: FastMCP = FastMCP("mcp-curb")
+    # requestState of multi-round-trip approvals is sealed under a per-process key: a pending
+    # approval does not survive a restart, and the SDK binds it to the tool, its arguments and
+    # an expiry.
+    app: FastMCP = FastMCP(
+        "mcp-curb",
+        request_state_security=RequestStateSecurity.ephemeral(
+            ttl=STATE_TTL_SECONDS, audience="mcp-curb"
+        ),
+    )
     for name, target in resolved.items():
         namespace = namespaces[name]
         # FastMCP prefixes every tool; strip the prefix first where upstream already has it.

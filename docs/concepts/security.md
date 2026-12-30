@@ -54,10 +54,9 @@ assumes the operator runs it so the agent cannot read its memory, environment, f
 
 ## Known limitations of this release
 
-- **Approval needs a handshake-era MCP connection.** Elicitation is a server-initiated request.
-  Connections negotiated on the newer 2026-07-28 protocol era have no server-initiated requests,
-  so the curb cannot ask and falls back to `on_no_elicit` (`deny` by default). Clients that still
-  use the initialize handshake work as documented.
+- **Approval needs elicitation support in the client.** The curb supports both protocol eras (see
+  [Request pipeline](pipeline.md)), but a client that does not declare elicitation, or does not
+  show the prompt, falls back to `on_no_elicit` (`deny` by default).
 - **Tool lists are read at startup.** Tools a backend adds later are not visible until the curb
   restarts.
 - **Rate limits apply to risky calls only.** `allow` calls are never limited.
