@@ -8,10 +8,11 @@ import mcp.types as mt
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools import Tool
-from fastmcp.tools.base import ToolResult
+from fastmcp.tools.base import InputRequiredToolResult, ToolResult
 
-from mcp_curb.approval import ApprovalCall, Approver
-from mcp_curb.audit import AuditLog, Decision, preview_args
+from mcp_curb.approval import ApprovalCall, Approver, NeedsInput
+from mcp_curb.audit import AuditLog, Decision, digest_args, preview_args
+from mcp_curb.compat import drop_continuation
 from mcp_curb.limit import LimitStore
 from mcp_curb.namespacing import ToolEntry
 from mcp_curb.policy import Classification, PolicyEngine
@@ -111,10 +112,15 @@ class CurbMiddleware(Middleware):
                 ApprovalCall(
                     server=entry.server,
                     tool=name,
+                    args_sha256=digest_args(arguments),
                     summary=preview_args(arguments, self._audit.redactor),
                     context=fastmcp_context,
                 )
             )
+            if isinstance(answer, NeedsInput):
+                # Multi-round-trip: end this leg now. Nothing is audited or counted until the
+                # client retries with an answer; the tool has not run.
+                return InputRequiredToolResult(answer.result)
             if answer != "accept":
                 record("risky-denied")
                 raise ToolError(f"{name} was not approved ({answer})")
@@ -125,6 +131,10 @@ class CurbMiddleware(Middleware):
                     raise ToolError(f"rate limit reached: {limit.max} per {limit.per}")
             decision = "risky-approved"
 
+        if fastmcp_context is not None and (
+            context.message.request_state is not None or context.message.input_responses is not None
+        ):
+            drop_continuation(fastmcp_context)  # the approval round is ours, not the backend's
         started = time.monotonic()
         try:
             result = await call_next(context)
