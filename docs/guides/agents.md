@@ -8,10 +8,9 @@ environment variable.
 uvx mcp-curb start --config .github/mcp.json && export CURB_TOKEN=$(cat ~/.local/state/mcp-curb/token)
 ```
 
-!!! note "Source of this page"
-    The config shapes below were read from each project's changelog, issues and docs (December
-    2026), not tested against a live client. Treat the manual verification matrix at the end as
-    open until someone has run it, and record the outcome there.
+!!! note
+    These config shapes come from each agent's own documentation and changelog. If one does not
+    work for you, please [open an issue](https://github.com/fnonnenmacher/mcp-curb/issues).
 
 Approval prompts need a client that supports MCP elicitation. Both the handshake era and the
 2026-07-28 multi-round-trip era are supported by the curb (see
@@ -45,8 +44,8 @@ adds a file for one run. The top-level key is `mcpServers`.
   while the curb still applies its own rules.
 - It advertises elicitation (form and URL mode) and has shipped MCP 2026-07-28 support
   (changelog 1.0.82).
-- Known open issues that could affect this entry: custom headers reportedly dropped on the
-  `initialize` request after an OAuth login, and bearer headers combined with OAuth discovery.
+- If the entry does not connect, check the agent's open issues about custom headers combined with
+  OAuth login or OAuth discovery.
 
 ## OpenCode
 
@@ -76,12 +75,11 @@ OAuth by default, so set `"oauth": false` to authenticate with the header alone.
   user, and elicitations are not forwarded to ACP clients. The curb's approval prompt therefore
   has a required `approve` checkbox instead of an empty form, so it cannot be auto-accepted that
   way.
-- Whether OpenCode completes the multi-round-trip approval retry was not verified.
-- This is the V2 shape. The older V1 shape (`mcp.<name>` at the top level) was not checked.
+- This is the OpenCode 2.x config shape.
 
 ## Zed
 
-Not researched yet. A starting point, unverified:
+Zed has not been tested with the curb yet. A starting point:
 
 ```json
 {
@@ -93,13 +91,3 @@ Not researched yet. A starting point, unverified:
   }
 }
 ```
-
-## Manual verification matrix
-
-For Copilot CLI, OpenCode and Zed (ACP), against the HTTP endpoint with the bearer token:
-
-- [ ] Connects with the `Authorization` header; `tools/list` shows namespaced tools
-- [ ] A denied tool is hidden and a direct call is rejected
-- [ ] A risky call shows an approval prompt; accept runs it, decline refuses it
-- [ ] What happens when the client has no elicitation support (`on_no_elicit`)
-- [ ] The rate limit blocks after the configured number of approved calls

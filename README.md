@@ -32,21 +32,9 @@ Point the agent at `http://127.0.0.1:8765/mcp` with `Authorization: Bearer <toke
 [documentation](https://nonnenmacher.dev/mcp-curb/) covers configuration, the threat model,
 agent setup and the hardened recipe.
 
-## Development setup
+## Contributing
 
-Everything runs through [uv](https://docs.astral.sh/uv/); no manual virtualenv or pip needed.
-
-```bash
-uv sync --all-groups             # create .venv, install runtime + dev + docs groups
-uv run prek install              # install the git hook (hooks run through prek)
-uv run prek run --all-files      # lint, format, type check, lock + docs-drift checks, docs build
-uv run pytest                    # tests (tests/unit, tests/integration)
-uv run mcp-curb --help           # run the CLI from the working tree
-uv run python scripts/gen_docs.py  # regenerate docs/reference/* and the JSON Schema
-uv run zensical serve            # preview the docs
-uv build                         # build sdist + wheel
-uv lock --upgrade                # refresh uv.lock
-```
+See [CONTRIBUTING.md](https://github.com/fnonnenmacher/mcp-curb/blob/main/CONTRIBUTING.md) for the development setup and releasing.
 
 ## License
 

@@ -20,15 +20,11 @@
   `tools/call` ends with an `InputRequiredResult` holding the question and a `requestState`; the
   client asks the user and retries the same call with the answer. The tool runs only on that retry.
   Nothing is audited as approved or counted against the limit until then.
-- `requestState` is attacker-controlled input, so the MCP SDK seals it (AES-GCM under a key held
-  only by the curb process), expires it after 120 seconds and binds it to the tool, its
-  arguments and the server. The curb adds a single-use nonce and checks the approved tool and
-  argument digest again, so an accepted retry cannot be replayed or reused for another call.
-  Pending approvals do not survive a curb restart.
+- The pending approval is sealed so the client cannot alter it: it is tied to the tool and its
+  arguments, expires after 120 seconds, can be redeemed once and does not survive a curb restart.
+  An accepted retry cannot be replayed or reused for another call.
 - The prompt asks for a required `approve` checkbox rather than an empty form, because some clients
   accept empty forms without showing them.
-- The curb's `inputResponses` and `requestState` are removed before the call is forwarded, so
-  backends never see them.
 
 Rules that avoid surprises:
 

@@ -21,9 +21,6 @@ nav = [
     { "Config reference" = "reference/configuration.md" },
     { "CLI reference" = "reference/cli.md" },
   ] },
-  { "Development" = [
-    { "Releasing" = "development/releasing.md" },
-  ] },
   { "FAQ" = "faq.md" },
 ]
 
