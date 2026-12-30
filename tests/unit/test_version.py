@@ -1,10 +1,13 @@
+import re
+
 import pytest
 
 from mcp_curb.version import describe, installed_version, is_older
 
 
-def test_installed_version_matches_package_metadata() -> None:
-    assert installed_version() == "0.0.1"
+def test_installed_version_is_a_release_version() -> None:
+    # Not pinned to a number: the release workflow bumps the version after every release.
+    assert re.fullmatch(r"\d+\.\d+\.\d+", installed_version())
 
 
 @pytest.mark.parametrize(
