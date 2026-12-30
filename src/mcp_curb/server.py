@@ -8,11 +8,26 @@ from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHt
 from fastmcp.server import create_proxy
 from pydantic import BaseModel, ConfigDict
 
+from mcp_curb.approval import Approver
+from mcp_curb.audit import AuditLog
+from mcp_curb.limit import LimitStore
+from mcp_curb.middleware import CurbMiddleware
 from mcp_curb.namespacing import ToolEntry, build_mapping, namespace_for
+from mcp_curb.policy import PolicyEngine
 from mcp_curb.settings import Config, ServerConfig
 
 # A backend target: a transport/URL for real servers, or a FastMCP instance (in-memory, tests).
 Target = Any
+
+
+class Controls(BaseModel):
+    """The collaborators of the request pipeline (constructor injection, no patching)."""
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    limits: LimitStore
+    approver: Approver
+    audit: AuditLog
 
 
 class CurbServer(BaseModel):
@@ -38,10 +53,15 @@ def backend_target(server: ServerConfig) -> Target:
     return StreamableHttpTransport(url=server.url, headers=server.headers)
 
 
-async def build_server(config: Config, targets: Mapping[str, Target] | None = None) -> CurbServer:
+async def build_server(
+    config: Config,
+    targets: Mapping[str, Target] | None = None,
+    controls: Controls | None = None,
+) -> CurbServer:
     """Connect to every backend, compute exposed names, mount the namespaced proxies.
 
     ``targets`` overrides the transport per server key (used by tests for in-memory backends).
+    Without ``controls`` the server is a plain pass-through aggregator.
     """
     resolved = {
         name: (targets or {}).get(name) or backend_target(server)
@@ -49,14 +69,30 @@ async def build_server(config: Config, targets: Mapping[str, Target] | None = No
     }
 
     upstream_tools: dict[str, list[str]] = {}
+    hints: dict[tuple[str, str], tuple[bool | None, bool | None]] = {}
     for name, target in resolved.items():
         async with Client(target) as client:
-            upstream_tools[name] = [tool.name for tool in await client.list_tools()]
+            tools = await client.list_tools()
+        upstream_tools[name] = [tool.name for tool in tools]
+        for tool in tools:
+            annotations = tool.annotations
+            hints[(name, tool.name)] = (
+                annotations.read_only_hint if annotations else None,
+                annotations.destructive_hint if annotations else None,
+            )
 
     namespaces = {
         name: namespace_for(name, server.curb.namespace) for name, server in config.servers.items()
     }
-    entries = build_mapping({name: (namespaces[name], upstream_tools[name]) for name in resolved})
+    entries = [
+        e.model_copy(
+            update={
+                "read_only": hints[(e.server, e.upstream)][0],
+                "destructive": hints[(e.server, e.upstream)][1],
+            }
+        )
+        for e in build_mapping({n: (namespaces[n], upstream_tools[n]) for n in resolved})
+    ]
 
     app: FastMCP = FastMCP("mcp-curb")
     for name, target in resolved.items():
@@ -68,4 +104,15 @@ async def build_server(config: Config, targets: Mapping[str, Target] | None = No
             if e.server == name and namespace and e.upstream.startswith(f"{namespace}_")
         }
         app.mount(create_proxy(target), namespace=namespace or None, tool_names=renames or None)
+    if controls is not None:
+        app.add_middleware(
+            CurbMiddleware(
+                config=config,
+                tools=entries,
+                policy=PolicyEngine(config),
+                limits=controls.limits,
+                approver=controls.approver,
+                audit=controls.audit,
+            )
+        )
     return CurbServer(app=app, tools=entries)

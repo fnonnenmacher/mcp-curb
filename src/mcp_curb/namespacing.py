@@ -17,6 +17,8 @@ class ToolEntry(BaseModel, frozen=True):
     exposed: str
     server: str
     upstream: str
+    read_only: bool | None = None
+    destructive: bool | None = None
 
 
 def namespace_for(server: str, override: str | None) -> str:
