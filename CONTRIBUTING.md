@@ -21,9 +21,10 @@ the pre-commit hook fails when they are out of date.
 
 ## Releasing
 
-There is no release branch and no tags. A push to `main` that changes the package (`src/`,
+There is no release branch. A push to `main` that changes the package (`src/`,
 `pyproject.toml`, `uv.lock` or `LICENSE`) publishes the version in `pyproject.toml` to PyPI through
-trusted publishing (`uv build`, then OIDC, no stored token). Docs-only pushes do not release. A
+trusted publishing (`uv build`, then OIDC, no stored token), then a `v<version>` tag and a GitHub
+Release with generated notes and the built files are created for the released commit. Docs-only pushes do not release. A
 manual run of the `main` workflow (Actions tab, "Run workflow") also releases.
 
 After a successful release a bot commit raises the version (patch by default; put `[minor]` or
