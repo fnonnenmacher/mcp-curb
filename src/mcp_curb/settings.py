@@ -42,9 +42,11 @@ class _Strict(BaseModel):
 class Limit(_Strict):
     """Sliding-window rate limit for risky calls."""
 
-    max: int = Field(gt=0)
-    per: str = "1h"
-    scope: Literal["server", "global"] = "server"
+    max: int = Field(gt=0, description="Maximum executed risky calls inside the window.")
+    per: str = Field(default="1h", description="Window length: Ns, Nm, Nh or Nd.")
+    scope: Literal["server", "global"] = Field(
+        default="server", description="`global` shares one bucket across all servers."
+    )
 
     @model_validator(mode="after")
     def _check_per(self) -> Self:
@@ -59,12 +61,21 @@ class Limit(_Strict):
 class ServerCurb(_Strict):
     """Per-server policy. Patterns are globs on the un-prefixed upstream tool name."""
 
-    namespace: str | None = Field(default=None, pattern=r"^[a-z0-9_-]*$", max_length=40)
-    preset: Literal["atlassian"] | None = None
-    allow: list[str] = []
-    deny: list[str] = []
-    risky: list[str] = []
-    limit: Limit | None = None
+    namespace: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9_-]*$",
+        max_length=40,
+        description="Tool prefix; defaults to the server key, empty exposes names unchanged.",
+    )
+    preset: Literal["atlassian"] | None = Field(
+        default=None, description="Default read/write lists, overridden list by list."
+    )
+    allow: list[str] = Field(default=[], description="Globs for tools that run without approval.")
+    deny: list[str] = Field(default=[], description="Globs for tools that are hidden and rejected.")
+    risky: list[str] = Field(
+        default=[], description="Globs for tools needing approval and counting against `limit`."
+    )
+    limit: Limit | None = Field(default=None, description="Rate limit for risky calls.")
 
     @model_validator(mode="after")
     def _check_patterns(self) -> Self:
@@ -75,16 +86,20 @@ class ServerCurb(_Strict):
 
 
 class Listen(_Strict):
-    host: str = "127.0.0.1"
-    port: int = Field(default=8765, ge=1, le=65535)
+    host: str = Field(default="127.0.0.1", description="Bind address; non-loopback needs a flag.")
+    port: int = Field(default=8765, ge=1, le=65535, description="TCP port.")
 
 
 class GlobalCurb(_Strict):
     listen: Listen = Listen()
-    unclassified: Action = "risky"
-    on_no_elicit: Literal["deny", "allow"] = "deny"
-    audit_log: str | None = None
-    state_db: str | None = None
+    unclassified: Action = Field(
+        default="risky", description="Class of tools that match no rule or annotation."
+    )
+    on_no_elicit: Literal["deny", "allow"] = Field(
+        default="deny", description="Behaviour when the client cannot be asked for approval."
+    )
+    audit_log: str | None = Field(default=None, description="Override the audit log path.")
+    state_db: str | None = Field(default=None, description="Override the limit store path.")
 
 
 class ServerConfig(_Strict):

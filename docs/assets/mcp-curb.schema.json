@@ -1,0 +1,337 @@
+{
+  "$defs": {
+    "GlobalCurb": {
+      "additionalProperties": false,
+      "properties": {
+        "listen": {
+          "$ref": "#/$defs/Listen",
+          "default": {
+            "host": "127.0.0.1",
+            "port": 8765
+          }
+        },
+        "unclassified": {
+          "default": "risky",
+          "description": "Class of tools that match no rule or annotation.",
+          "enum": [
+            "allow",
+            "risky",
+            "deny"
+          ],
+          "title": "Unclassified",
+          "type": "string"
+        },
+        "on_no_elicit": {
+          "default": "deny",
+          "description": "Behaviour when the client cannot be asked for approval.",
+          "enum": [
+            "deny",
+            "allow"
+          ],
+          "title": "On No Elicit",
+          "type": "string"
+        },
+        "audit_log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Override the audit log path.",
+          "title": "Audit Log"
+        },
+        "state_db": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Override the limit store path.",
+          "title": "State Db"
+        }
+      },
+      "title": "GlobalCurb",
+      "type": "object"
+    },
+    "Limit": {
+      "additionalProperties": false,
+      "description": "Sliding-window rate limit for risky calls.",
+      "properties": {
+        "max": {
+          "description": "Maximum executed risky calls inside the window.",
+          "exclusiveMinimum": 0,
+          "title": "Max",
+          "type": "integer"
+        },
+        "per": {
+          "default": "1h",
+          "description": "Window length: Ns, Nm, Nh or Nd.",
+          "title": "Per",
+          "type": "string"
+        },
+        "scope": {
+          "default": "server",
+          "description": "`global` shares one bucket across all servers.",
+          "enum": [
+            "server",
+            "global"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max"
+      ],
+      "title": "Limit",
+      "type": "object"
+    },
+    "Listen": {
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "default": "127.0.0.1",
+          "description": "Bind address; non-loopback needs a flag.",
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "default": 8765,
+          "description": "TCP port.",
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        }
+      },
+      "title": "Listen",
+      "type": "object"
+    },
+    "ServerConfig": {
+      "additionalProperties": false,
+      "description": "One backend: stdio (``command``) or remote (``url``).",
+      "properties": {
+        "type": {
+          "anyOf": [
+            {
+              "enum": [
+                "stdio",
+                "http",
+                "sse"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Type"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Command"
+        },
+        "args": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Env",
+          "type": "object"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cwd"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Headers",
+          "type": "object"
+        },
+        "x-curb": {
+          "$ref": "#/$defs/ServerCurb",
+          "default": {
+            "namespace": null,
+            "preset": null,
+            "allow": [],
+            "deny": [],
+            "risky": [],
+            "limit": null
+          }
+        }
+      },
+      "title": "ServerConfig",
+      "type": "object"
+    },
+    "ServerCurb": {
+      "additionalProperties": false,
+      "description": "Per-server policy. Patterns are globs on the un-prefixed upstream tool name.",
+      "properties": {
+        "namespace": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "pattern": "^[a-z0-9_-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Tool prefix; defaults to the server key, empty exposes names unchanged.",
+          "title": "Namespace"
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "const": "atlassian",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Default read/write lists, overridden list by list.",
+          "title": "Preset"
+        },
+        "allow": {
+          "default": [],
+          "description": "Globs for tools that run without approval.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow",
+          "type": "array"
+        },
+        "deny": {
+          "default": [],
+          "description": "Globs for tools that are hidden and rejected.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Deny",
+          "type": "array"
+        },
+        "risky": {
+          "default": [],
+          "description": "Globs for tools needing approval and counting against `limit`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Risky",
+          "type": "array"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Limit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rate limit for risky calls."
+        }
+      },
+      "title": "ServerCurb",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "$Schema"
+    },
+    "servers": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ServerConfig"
+      },
+      "title": "Servers",
+      "type": "object"
+    },
+    "inputs": {
+      "default": [],
+      "items": {},
+      "title": "Inputs",
+      "type": "array"
+    },
+    "x-curb": {
+      "$ref": "#/$defs/GlobalCurb",
+      "default": {
+        "listen": {
+          "host": "127.0.0.1",
+          "port": 8765
+        },
+        "unclassified": "risky",
+        "on_no_elicit": "deny",
+        "audit_log": null,
+        "state_db": null
+      }
+    }
+  },
+  "required": [
+    "servers"
+  ],
+  "title": "Config",
+  "type": "object"
+}
