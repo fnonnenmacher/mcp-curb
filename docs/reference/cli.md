@@ -91,3 +91,11 @@ Stop the curb: SIGTERM, then SIGKILL after 5 s. Exit 0 if it is not running.
 | Option | Description |
 |---|---|
 | `--home` | Curb home (default: $MCP_CURB_HOME or ~/.local/state/mcp-curb). |
+
+## `version`
+
+Print the installed version; with --latest compare it to the newest release on PyPI.
+
+| Option | Description |
+|---|---|
+| `--latest` | Also look up the latest release on PyPI. |

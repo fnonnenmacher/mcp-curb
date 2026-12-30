@@ -24,6 +24,7 @@ from mcp_curb.policy import PolicyEngine
 from mcp_curb.runtime import Paths, build_app, is_loopback
 from mcp_curb.server import build_server
 from mcp_curb.settings import Config, config_schema, load_config
+from mcp_curb.version import describe, installed_version
 
 app = typer.Typer(help="Local guardrails for coding-agent MCP tools.", no_args_is_help=True)
 
@@ -300,6 +301,23 @@ def open_audit(home: HomeOption = None) -> None:
     token = paths.token.read_text(encoding="utf-8").strip()
     webbrowser.open(f"{info.url}/audit?token={token}")
     typer.echo(f"opened {info.url}/audit")
+
+
+@app.command()
+def version(
+    latest: Annotated[
+        bool, typer.Option("--latest", help="Also look up the latest release on PyPI.")
+    ] = False,
+) -> None:
+    """Print the installed version; with --latest compare it to the newest release on PyPI."""
+    current = installed_version()
+    if not latest:
+        typer.echo(current)
+        return
+    line, ok = describe(current)
+    typer.echo(line)
+    if not ok:
+        raise typer.Exit(1)
 
 
 @app.command()
