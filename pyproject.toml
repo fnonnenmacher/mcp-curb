@@ -1,0 +1,40 @@
+[project]
+name = "mcp-curb"
+version = "0.1.0"
+description = "Local guardrails for coding-agent MCP tools: one entry point, read/write policy, approval, rate limits and an audit log."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Fabian Nonnenmacher" }]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+mcp-curb = "mcp_curb.cli:app"
+curb = "mcp_curb.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["prek", "pytest", "pytest-asyncio", "ruff", "ty"]
+docs = ["zensical"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "S", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ty.environment]
+python-version = "3.12"
